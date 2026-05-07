@@ -6,7 +6,16 @@ import {
 } from "./config";
 
 export const SONY_VENDOR_ID = 0x054c;
-export const SUPPORTED_PRODUCT_IDS = [0x0ce6, 0x0df2] as const;
+export const NINTENDO_VENDOR_ID = 0x057e;
+export const SONY_PRODUCT_IDS = [0x0ce6, 0x0df2] as const;
+export const SWITCH2_PRO_PRODUCT_ID = 0x2069;
+export const SWITCH_PRO_PRODUCT_ID = 0x2009;
+export const SUPPORTED_DEVICES = [
+  { vendorId: SONY_VENDOR_ID, productId: 0x0ce6 },
+  { vendorId: SONY_VENDOR_ID, productId: 0x0df2 },
+  { vendorId: NINTENDO_VENDOR_ID, productId: SWITCH2_PRO_PRODUCT_ID },
+  { vendorId: NINTENDO_VENDOR_ID, productId: SWITCH_PRO_PRODUCT_ID },
+] as const;
 export const NO_DEVICE_SELECTED_ERROR = "noDeviceSelected";
 export const WEBHID_UNAVAILABLE_ERROR = "webHidUnavailable";
 
@@ -20,14 +29,16 @@ export class Ds5BridgeHidClient {
   constructor(public readonly device: HIDDevice) {}
 
   static isSupportedDevice(device: HIDDevice): boolean {
-    return device.vendorId === SONY_VENDOR_ID && SUPPORTED_PRODUCT_IDS.includes(device.productId as 0x0ce6 | 0x0df2);
+    return SUPPORTED_DEVICES.some(
+      (supported) => device.vendorId === supported.vendorId && device.productId === supported.productId,
+    );
   }
 
   static async requestDevice(): Promise<Ds5BridgeHidClient> {
     const hid = getHid();
     const devices = await hid.requestDevice({
-      filters: SUPPORTED_PRODUCT_IDS.map((productId) => ({
-        vendorId: SONY_VENDOR_ID,
+      filters: SUPPORTED_DEVICES.map(({ vendorId, productId }) => ({
+        vendorId,
         productId,
       })),
     });
@@ -92,7 +103,8 @@ export function getDeviceLabel(device: HIDDevice | null): string {
   }
 
   const productId = device.productId.toString(16).padStart(4, "0").toUpperCase();
-  return `${device.productName || "DS5 Bridge"} · 054C:${productId}`;
+  const vendorId = device.vendorId.toString(16).padStart(4, "0").toUpperCase();
+  return `${device.productName || "DS5 Bridge"} · ${vendorId}:${productId}`;
 }
 
 function getHid(): HID {

@@ -2,7 +2,7 @@ export const CONFIG_BODY_SIZE = 14;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
 export type PollingRateMode = 0 | 1 | 2;
-export type ControllerMode = 0 | 1;
+export type ControllerMode = 0 | 1 | 2 | 3;
 
 export interface ConfigBody {
   hapticsGain: number;
@@ -45,6 +45,8 @@ export const CONTROLLER_MODE_OPTIONS: Array<{
 }> = [
   { value: 0, label: "DS5" },
   { value: 1, label: "DSE" },
+  { value: 2, label: "Switch2 Pro" },
+  { value: 3, label: "Switch Pro" },
 ];
 
 export function decodeConfigBody(source: ArrayBuffer | DataView | Uint8Array): ConfigBody {
@@ -117,7 +119,7 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
     issues.push({ field: "hapticsBufferLength" });
   }
 
-  if (!Number.isInteger(config.controllerMode) || config.controllerMode < 0 || config.controllerMode > 1) {
+  if (!Number.isInteger(config.controllerMode) || config.controllerMode < 0 || config.controllerMode > 3) {
     issues.push({ field: "controllerMode" });
   }
 
@@ -133,7 +135,7 @@ export function normalizeConfig(config: ConfigBody): ConfigBody {
     disablePicoLed: Boolean(config.disablePicoLed),
     pollingRateMode: clampInteger(config.pollingRateMode, 0, 2) as PollingRateMode,
     hapticsBufferLength: clampInteger(config.hapticsBufferLength, 16, 255),
-    controllerMode: clampInteger(config.controllerMode, 0, 1) as ControllerMode,
+    controllerMode: clampInteger(config.controllerMode, 0, 3) as ControllerMode,
   };
 }
 

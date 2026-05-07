@@ -97,7 +97,7 @@ export const en = {
     inactiveTime: "Inactive time must be between 10 and 60 minutes",
     pollingRateMode: "Polling rate mode must be 0, 1, or 2",
     hapticsBufferLength: "Haptics buffer length must be between 16 and 255",
-    controllerMode: "Controller mode must be DS5 or DSE",
+    controllerMode: "Controller mode must be DS5, DSE, Switch2 Pro, or Switch Pro",
   },
   errors: {
     invalidConfig: "Device returned invalid config: {{issues}}",
