@@ -18,7 +18,7 @@ export function ControllerModeControl({ value, onChange }: ControllerModeControl
         onValueChange={(next) => onChange(Number(next) as ControllerMode)}
         className="w-full"
       >
-        <TabsList className="grid h-10 w-full grid-cols-4">
+        <TabsList className="grid h-10 w-full grid-cols-3">
           {CONTROLLER_MODE_OPTIONS.map((option) => (
             <TabsTrigger key={option.value} value={String(option.value)} className="h-8 text-sm font-bold">
               {option.label}

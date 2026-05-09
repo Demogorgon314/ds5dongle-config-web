@@ -2,7 +2,7 @@ export const CONFIG_BODY_SIZE = 14;
 export const FEATURE_REPORT_PAYLOAD_SIZE = 63;
 
 export type PollingRateMode = 0 | 1 | 2;
-export type ControllerMode = 0 | 1 | 2 | 3;
+export type ControllerMode = 0 | 1 | 2;
 
 export interface ConfigBody {
   hapticsGain: number;
@@ -21,12 +21,12 @@ export interface ConfigValidationIssue {
 
 export const DEFAULT_CONFIG: ConfigBody = {
   hapticsGain: 1,
-  speakerVolume: 2,
-  inactiveTime: 10,
+  speakerVolume: 0,
+  inactiveTime: 30,
   disableInactiveDisconnect: false,
   disablePicoLed: false,
   pollingRateMode: 0,
-  hapticsBufferLength: 48,
+  hapticsBufferLength: 64,
   controllerMode: 0,
 };
 
@@ -45,8 +45,7 @@ export const CONTROLLER_MODE_OPTIONS: Array<{
 }> = [
   { value: 0, label: "DS5" },
   { value: 1, label: "DSE" },
-  { value: 2, label: "Switch2 Pro" },
-  { value: 3, label: "Switch Pro" },
+  { value: 2, label: "Switch Pro" },
 ];
 
 export function decodeConfigBody(source: ArrayBuffer | DataView | Uint8Array): ConfigBody {
@@ -60,8 +59,11 @@ export function decodeConfigBody(source: ArrayBuffer | DataView | Uint8Array): C
   }
 
   if (parsed[0]) {
+    const closest = parsed
+      .map((config) => ({ config, issues: validateConfig(config) }))
+      .sort((left, right) => left.issues.length - right.issues.length)[0];
     throw new ConfigDecodeError("invalidConfig", {
-      issues: validateConfig(parsed[0]).map((issue) => issue.field),
+      issues: closest.issues.map((issue) => issue.field),
     });
   }
 
@@ -82,7 +84,7 @@ export function encodeConfigBody(config: ConfigBody): Uint8Array<ArrayBuffer> {
   const bytes = new Uint8Array(new ArrayBuffer(CONFIG_BODY_SIZE));
   const view = new DataView(bytes.buffer);
   view.setFloat32(0, config.hapticsGain, true);
-  view.setFloat32(4, config.speakerVolume, true);
+  view.setFloat32(4, percentToDeviceVolume(config.speakerVolume), true);
   view.setUint8(8, config.inactiveTime);
   view.setUint8(9, config.disableInactiveDisconnect ? 1 : 0);
   view.setUint8(10, config.disablePicoLed ? 1 : 0);
@@ -99,11 +101,11 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
     issues.push({ field: "hapticsGain" });
   }
 
-  if (!Number.isFinite(config.speakerVolume) || config.speakerVolume < 1 || config.speakerVolume > 2) {
+  if (!Number.isFinite(config.speakerVolume) || config.speakerVolume < 0 || config.speakerVolume > 100) {
     issues.push({ field: "speakerVolume" });
   }
 
-  if (!Number.isInteger(config.inactiveTime) || config.inactiveTime < 10 || config.inactiveTime > 60) {
+  if (!Number.isInteger(config.inactiveTime) || config.inactiveTime < 5 || config.inactiveTime > 60) {
     issues.push({ field: "inactiveTime" });
   }
 
@@ -114,12 +116,12 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
   if (
     !Number.isInteger(config.hapticsBufferLength) ||
     config.hapticsBufferLength < 16 ||
-    config.hapticsBufferLength > 255
+    config.hapticsBufferLength > 128
   ) {
     issues.push({ field: "hapticsBufferLength" });
   }
 
-  if (!Number.isInteger(config.controllerMode) || config.controllerMode < 0 || config.controllerMode > 3) {
+  if (!Number.isInteger(config.controllerMode) || config.controllerMode < 0 || config.controllerMode > 2) {
     issues.push({ field: "controllerMode" });
   }
 
@@ -129,13 +131,13 @@ export function validateConfig(config: ConfigBody): ConfigValidationIssue[] {
 export function normalizeConfig(config: ConfigBody): ConfigBody {
   return {
     hapticsGain: roundToStep(config.hapticsGain, 0.01),
-    speakerVolume: roundToStep(config.speakerVolume, 0.01),
-    inactiveTime: clampInteger(config.inactiveTime, 10, 60),
+    speakerVolume: roundToStep(config.speakerVolume, 1),
+    inactiveTime: clampInteger(config.inactiveTime, 5, 60),
     disableInactiveDisconnect: Boolean(config.disableInactiveDisconnect),
     disablePicoLed: Boolean(config.disablePicoLed),
     pollingRateMode: clampInteger(config.pollingRateMode, 0, 2) as PollingRateMode,
-    hapticsBufferLength: clampInteger(config.hapticsBufferLength, 16, 255),
-    controllerMode: clampInteger(config.controllerMode, 0, 3) as ControllerMode,
+    hapticsBufferLength: clampInteger(config.hapticsBufferLength, 16, 128),
+    controllerMode: clampInteger(config.controllerMode, 0, 2) as ControllerMode,
   };
 }
 
@@ -181,7 +183,7 @@ function decodeAt(bytes: Uint8Array, offset: number): ConfigBody | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset + offset, CONFIG_BODY_SIZE);
   return {
     hapticsGain: view.getFloat32(0, true),
-    speakerVolume: view.getFloat32(4, true),
+    speakerVolume: deviceVolumeToPercent(view.getFloat32(4, true)),
     inactiveTime: view.getUint8(8),
     disableInactiveDisconnect: view.getUint8(9) === 1,
     disablePicoLed: view.getUint8(10) === 1,
@@ -209,4 +211,12 @@ function roundToStep(value: number, step: number): number {
 
 function clampInteger(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
+}
+
+function deviceVolumeToPercent(value: number): number {
+  return Math.min(100, Math.max(0, Math.round(value + 100)));
+}
+
+function percentToDeviceVolume(value: number): number {
+  return Math.min(0, Math.max(-100, Math.round(value) - 100));
 }
